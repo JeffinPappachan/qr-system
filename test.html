@@ -1,0 +1,159 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <title>QR Code Generator Tester</title>
+  <style>
+    * { box-sizing: border-box; margin: 0; padding: 0; }
+    body {
+      font-family: 'Segoe UI', Arial, sans-serif;
+      background: #0f172a;
+      color: #e2e8f0;
+      min-height: 100vh;
+      display: flex;
+      flex-direction: column;
+      align-items: center;
+      padding: 40px 20px;
+    }
+    h1 { color: #38bdf8; margin-bottom: 8px; font-size: 28px; }
+    .subtitle { color: #94a3b8; margin-bottom: 30px; }
+    .container {
+      background: #1e293b;
+      border-radius: 16px;
+      padding: 32px;
+      max-width: 600px;
+      width: 100%;
+      box-shadow: 0 8px 24px rgba(0,0,0,0.35);
+    }
+    label { display: block; margin-bottom: 10px; color: #cbd5e1; }
+    textarea {
+      width: 100%;
+      min-height: 100px;
+      background: #0b1220;
+      border: 1px solid #334155;
+      color: #e2e8f0;
+      padding: 12px;
+      border-radius: 10px;
+      resize: vertical;
+      font-size: 14px;
+      margin-bottom: 16px;
+    }
+    button {
+      width: 100%;
+      padding: 14px;
+      background: linear-gradient(135deg, #38bdf8, #0ea5e9);
+      color: #0b1220;
+      border: none;
+      border-radius: 10px;
+      font-size: 16px;
+      font-weight: bold;
+      cursor: pointer;
+    }
+    button:disabled { opacity: 0.5; cursor: not-allowed; }
+    .result { margin-top: 24px; text-align: center; }
+    .result img {
+      max-width: 300px;
+      border-radius: 12px;
+      border: 2px solid #334155;
+      margin-top: 12px;
+      background: #fff;
+    }
+    .info {
+      background: #0b1220;
+      border-radius: 8px;
+      padding: 12px;
+      margin-top: 12px;
+      text-align: left;
+      font-size: 14px;
+      line-height: 1.7;
+    }
+    .error {
+      color: #fca5a5;
+      background: rgba(239, 68, 68, 0.12);
+      padding: 12px;
+      border-radius: 8px;
+      margin-top: 12px;
+    }
+    .download-btn {
+      display: inline-block;
+      margin-top: 12px;
+      padding: 10px 24px;
+      background: #0b1220;
+      color: #38bdf8;
+      border: 1px solid #38bdf8;
+      border-radius: 8px;
+      text-decoration: none;
+      font-weight: bold;
+      font-size: 14px;
+    }
+  </style>
+</head>
+<body>
+  <h1>QR Code Generator Tester</h1>
+  <p class="subtitle">Enter any text or URL and generate a QR code</p>
+
+  <div class="container">
+    <label for="dataInput">Data to encode</label>
+    <textarea id="dataInput" placeholder="Enter URL, text, or any string"></textarea>
+
+    <button id="submitBtn" onclick="generateQR()" disabled>Generate QR Code</button>
+
+    <div class="result" id="result"></div>
+  </div>
+
+  <script>
+    const submitBtn = document.getElementById('submitBtn');
+    const dataInput = document.getElementById('dataInput');
+
+    dataInput.addEventListener('input', () => {
+      submitBtn.disabled = !dataInput.value.trim();
+    });
+
+    async function generateQR() {
+      const resultDiv = document.getElementById('result');
+      const data = dataInput.value.trim();
+      if (!data) return;
+
+      submitBtn.disabled = true;
+      resultDiv.innerHTML = '<p>Generating QR code...</p>';
+
+      try {
+        const response = await fetch('http://localhost:3000/api/qr/generate', {
+          method: 'POST',
+          headers: { 'Content-Type': 'application/json' },
+          body: JSON.stringify({ data })
+        });
+
+        if (response.ok) {
+          const blob = await response.blob();
+          const imgUrl = URL.createObjectURL(blob);
+
+          resultDiv.innerHTML = `
+            <h3 style="color: #38bdf8;">QR Generated</h3>
+            <img src="${imgUrl}" alt="QR Code">
+            <div class="info">
+              <p><strong>Data:</strong> ${escapeHtml(data)}</p>
+              <p><strong>Size:</strong> ${blob.size} bytes</p>
+            </div>
+            <a class="download-btn" download="qr-code.png" href="${imgUrl}">Download QR</a>
+          `;
+        } else {
+          const errorData = await response.json();
+          resultDiv.innerHTML = `<div class="error">${escapeHtml(errorData.error?.message || 'Request failed')}</div>`;
+        }
+      } catch (err) {
+        resultDiv.innerHTML = `<div class="error">Network error: ${escapeHtml(err.message)}</div>`;
+      }
+
+      submitBtn.disabled = false;
+    }
+
+    function escapeHtml(text) {
+      const div = document.createElement('div');
+      div.textContent = text;
+      return div.innerHTML;
+    }
+  </script>
+</body>
+</html>
